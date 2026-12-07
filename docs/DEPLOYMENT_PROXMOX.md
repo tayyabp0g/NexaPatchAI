@@ -100,6 +100,6 @@ sudo ufw enable
 
 ## 5. Add HTTPS
 
-For a public domain, set up Caddy or Nginx Proxy Manager. For a private site, use a VPN/Tailscale or Cloudflare Tunnel.
+Set `APP_URL` to the canonical public HTTPS URL so Laravel generates secure asset and form URLs behind a TLS-terminating proxy. For a public domain, set up Caddy or Nginx Proxy Manager. For a public URL without a custom domain, Tailscale Funnel provides a `https://<device>.<tailnet>.ts.net` URL. For private access only, use Tailscale Serve or a Cloudflare Tunnel with access controls.
 
 The app should remain behind HTTPS and no uploaded code should be served from the public directory.

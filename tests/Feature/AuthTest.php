@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -37,6 +39,34 @@ class AuthTest extends TestCase
             ->assertSee('autocomplete="name"', false)
             ->assertSee('autocomplete="username"', false)
             ->assertSee('autocomplete="new-password"', false);
+    }
+
+    public function test_production_app_url_is_used_for_https_assets_and_links(): void
+    {
+        $originalEnvironment = config('app.env');
+        $originalUrl = config('app.url');
+        $originalApplicationEnvironment = $this->app->environment();
+
+        config([
+            'app.env' => 'production',
+            'app.url' => 'https://nexapatch.example.test',
+        ]);
+        $this->app['env'] = 'production';
+
+        try {
+            (new AppServiceProvider($this->app))->boot();
+
+            $this->assertSame(
+                'https://nexapatch.example.test/css/nexapatch.css',
+                URL::asset('css/nexapatch.css'),
+            );
+            $this->assertSame('https://nexapatch.example.test/login', URL::to('/login'));
+        } finally {
+            URL::useOrigin(null);
+            URL::forceScheme(null);
+            $this->app['env'] = $originalApplicationEnvironment;
+            config(['app.env' => $originalEnvironment, 'app.url' => $originalUrl]);
+        }
     }
 
     public function test_user_can_register_and_becomes_developer(): void
