@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NexaPatch AI - Project and Deployment Documentation</title>
+<style>
+@page { margin: 48px 46px 54px 46px; }
+body { font-family: DejaVu Sans, sans-serif; color: #17243b; font-size: 10px; line-height: 1.48; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font-size: 27px; line-height: 1.18; margin-bottom: 12px; color: #10233f; }
+h2 { font-size: 17px; color: #123766; border-bottom: 2px solid #2e7df6; padding-bottom: 6px; margin: 0 0 12px; }
+h3 { font-size: 11px; color: #18395f; margin: 10px 0 5px; }
+p { margin-bottom: 8px; }
+ul, ol { margin: 4px 0 9px; padding-left: 18px; }
+li { margin-bottom: 4px; }
+.small { font-size: 8.5px; color: #52627a; }
+.muted { color: #596a81; }
+.kicker { text-transform: uppercase; letter-spacing: 1.6px; color: #2e7df6; font-size: 9px; font-weight: bold; }
+.cover { height: 660px; background: #10233f; color: #fff; padding: 46px 42px; }
+.cover h1 { color: #fff; font-size: 34px; margin-top: 88px; }
+.cover p { color: #dce8f8; font-size: 13px; }
+.badge { display: inline-block; background: #2e7df6; color: #fff; padding: 6px 10px; font-size: 9px; }
+.coverline { height: 4px; background: #2e7df6; margin: 24px 0; }
+.section { page-break-before: always; }
+.card { border: 1px solid #dce4ef; background: #f7f9fc; padding: 10px 12px; margin: 8px 0; }
+.callout { border-left: 4px solid #2e7df6; background: #eef5ff; padding: 9px 12px; margin: 9px 0; }
+.warn { border-left: 4px solid #e49b13; background: #fff8e8; padding: 9px 12px; margin: 9px 0; }
+.table { width: 100%; border-collapse: collapse; margin: 7px 0 12px; }
+.table th { text-align: left; background: #173a67; color: #fff; padding: 7px; font-size: 9px; }
+.table td { border: 1px solid #dce4ef; padding: 6px 7px; vertical-align: top; }
+.table tr:nth-child(even) td { background: #f7f9fc; }
+.code { font-family: DejaVu Sans Mono, monospace; font-size: 8.4px; background: #f0f3f8; padding: 2px 4px; }
+.network { width: 100%; border-spacing: 5px; margin: 7px 0 12px; }
+.network td { width: 25%; text-align: center; vertical-align: middle; padding: 10px 5px; border: 1px solid #bfd0e6; background: #f5f8fc; font-size: 8px; }
+.network strong { color: #123766; font-size: 9px; }
+.page-note { color: #63748b; font-size: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="badge">PROJECT AND DEPLOYMENT GUIDE</div>
+  <div class="coverline"></div>
+  <div class="kicker">NexaPatch AI</div>
+  <h1>Security scanning,<br>repair and deployment</h1>
+  <p>A technical overview of the application, its code workflow, technology stack, and current public hosting setup.</p>
+  <div style="margin-top:76px; border-top:1px solid #456080; padding-top:18px;">
+    <p><strong>Current deployment</strong><br>Ubuntu Server VM on Proxmox, Docker Compose, Tailscale Funnel</p>
+    <p><strong>Public address</strong><br>https://host.tail3552d0.ts.net</p>
+    <p><strong>Document date</strong><br>7 December 2026</p>
+  </div>
+  <div style="margin-top:85px; color:#b8c9df; font-size:9px;">Prepared from the project source and deployment state shared during setup. No passwords, API keys, or private environment values are included.</div>
+</div>
+
+<div class="section">
+<h2>1. Project overview</h2>
+<p><strong>NexaPatch AI</strong> is a web application for uploading source code, identifying potential security issues, proposing minimal fixes, and reviewing the proposed changes before download. It is built as a Laravel application with a browser-based dashboard.</p>
+<div class="callout"><strong>Core workflow:</strong> Create an account and project; upload a source file or ZIP; scan it; review findings and advice; request a fix; inspect and approve the patch; then download the repaired archive and report.</div>
+<h3>Main product functions</h3>
+<ul>
+<li>Registration, login, password reset, role checks and an audit log.</li>
+<li>Projects and uploads, with private runtime storage and validation during archive extraction.</li>
+<li>Built-in, PHP-focused security rules, plus optional local Semgrep and Gitleaks integrations.</li>
+<li>Optional Composer dependency vulnerability lookup through OSV.dev.</li>
+<li>Finding details, severity, remediation advice, CWE/OWASP references and scan history.</li>
+<li>Rule-based minimal patch proposals first; optional LLM-assisted proposals when configured.</li>
+<li>Patch policy checks, diff review, syntax checks and rescanning; human approval before building a downloadable ZIP.</li>
+<li>Dashboard metrics and downloadable PDF security reports.</li>
+</ul>
+<h3>Trust and verification boundaries</h3>
+<p>The original uploaded source is retained as a baseline. The application is designed not to execute uploaded project code. Fix proposals are reviewed through a diff and require user approval; they are not automatically deployed to production. Current verification is not a full isolated Docker test sandbox, and a clean scan is not proof that software is secure.</p>
+<h3>Scanner coverage caveats</h3>
+<p>The built-in scanner uses heuristic rules and is primarily PHP-focused. Semgrep coverage depends on the configured ruleset and supported languages. Gitleaks requires an available binary and configuration. OSV lookup currently targets Composer lock data, not npm lockfiles. Missing or failed tools should not be interpreted as a complete clean scan.</p>
+</div>
+
+<div class="section">
+<h2>2. Technology stack and application layout</h2>
+<table class="table">
+<tr><th>Layer</th><th>Technology / role</th></tr>
+<tr><td>Application</td><td>PHP 8.4 production image; Laravel 12 framework; Composer-managed PHP dependencies.</td></tr>
+<tr><td>User interface</td><td>Laravel Blade templates, HTML, CSS, JavaScript and locally served Bootstrap assets.</td></tr>
+<tr><td>Web serving</td><td>Nginx and PHP-FPM in the application container; Supervisor manages PHP-FPM, Nginx, queue workers and scheduler.</td></tr>
+<tr><td>Database</td><td>MySQL 8.4 in a separate Compose service, with persistent Docker volume.</td></tr>
+<tr><td>Background jobs</td><td>Laravel database queue; two supervised queue worker processes in the production container.</td></tr>
+<tr><td>Security scanning</td><td>Built-in PHP rules; Semgrep installed in the production image; optional Gitleaks adapter; OSV.dev Composer dependency lookup.</td></tr>
+<tr><td>AI fixes</td><td>Optional Gemini or OpenAI-compatible provider, subject to secret configuration and provider availability.</td></tr>
+<tr><td>PDF generation</td><td>Dompdf package used for application security reports.</td></tr>
+<tr><td>Hosting</td><td>Ubuntu Server VM running on Proxmox; Docker Engine and Docker Compose.</td></tr>
+</table>
+<h3>Useful source locations</h3>
+<table class="table">
+<tr><th>Path</th><th>Purpose</th></tr>
+<tr><td>app/Http/Controllers/</td><td>Web request handlers, including auth, projects, uploads, scans and fixes.</td></tr>
+<tr><td>app/Services/Scanner/</td><td>Built-in scanner, external scanner adapter, OSV lookup, scoring and redaction.</td></tr>
+<tr><td>app/Services/Fixer/</td><td>Rule-based and optional AI fix generation, policy checks and provider clients.</td></tr>
+<tr><td>app/Jobs/RunScan.php; RunFix.php</td><td>Queued scan and fix processing.</td></tr>
+<tr><td>resources/views/; public/css/; public/js/</td><td>Blade UI, browser styling and JavaScript.</td></tr>
+<tr><td>engine/semgrep_runner.py</td><td>Python adapter for optional command-line security tools.</td></tr>
+<tr><td>docker/; docker-compose.yml</td><td>Production image, Nginx, process supervision and service orchestration.</td></tr>
+<tr><td>tests/</td><td>Feature and unit tests for application behavior.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>3. Current hosting and request path</h2>
+<p>The app is deployed on a Proxmox-hosted Ubuntu VM. Docker Compose keeps the web app and MySQL in separate containers. The current public endpoint is provided by Tailscale Funnel; it does not require a custom domain or a Tailscale client on a visitor's device.</p>
+<table class="network">
+<tr>
+<td><strong>Public browser</strong><br>HTTPS<br>host.tail3552d0.ts.net</td>
+<td><strong>Tailscale Funnel</strong><br>Public TLS endpoint<br>forwards to VM</td>
+<td><strong>Ubuntu VM</strong><br>127.0.0.1:8080<br>Docker published port</td>
+<td><strong>App container</strong><br>Nginx :80<br>PHP-FPM :9000</td>
+</tr>
+</table>
+<p style="text-align:center; color:#2e7df6; font-weight:bold;">Laravel app and queue workers &nbsp; | &nbsp; MySQL 8.4 on private Compose network</p>
+<table class="table">
+<tr><th>Setting</th><th>Current value / meaning</th></tr>
+<tr><td>App VM private IPv4</td><td>10.100.100.66 (reachable only where the private LAN/VPN routes allow).</td></tr>
+<tr><td>Docker host-to-container mapping</td><td>Host port 8080 maps to Nginx port 80 in the app container (Compose mapping 8080:80).</td></tr>
+<tr><td>Public URL</td><td>https://host.tail3552d0.ts.net (Tailscale-provided ts.net hostname; no custom domain).</td></tr>
+<tr><td>Funnel target</td><td>The active Funnel configuration proxies HTTPS requests to http://127.0.0.1:8080 on the Ubuntu VM.</td></tr>
+<tr><td>Database exposure</td><td>MySQL is on the Docker Compose network and has no host-published port in the current Compose file.</td></tr>
+<tr><td>Router port forwarding</td><td>Not configured for this deployment. The public route is through Tailscale Funnel, not a home-router NAT rule.</td></tr>
+</table>
+<div class="warn"><strong>Transport detail:</strong> Visitors connect to the public URL over HTTPS. Funnel terminates the public TLS connection on the Tailscale node, then forwards to the local app over HTTP on the same VM. Laravel is configured with the canonical HTTPS APP_URL so it generates HTTPS asset and form links.</div>
+<div class="callout"><strong>Availability requirement:</strong> The VM, Docker services and Tailscale Funnel must remain running, and the VM must retain internet connectivity. A visitor does not need to join the Tailscale network; the application still requires login.</div>
+</div>
+
+<div class="section">
+<h2>4. Deployment and day-to-day operations</h2>
+<h3>Build and start the application</h3>
+<p>On the Ubuntu VM, the repository is checked out under <span class="code">~/NexaPatchAI</span>. The deployed image uses PHP 8.4 because the locked Composer dependencies require it. The app container installs dependencies, creates Laravel runtime directories, and runs migrations and cache/optimization commands at startup.</p>
+<div class="card"><span class="code">cd ~/NexaPatchAI</span><br><span class="code">git pull</span><br><span class="code">sudo docker compose up -d --build</span><br><span class="code">sudo docker compose ps</span></div>
+<h3>Check service health</h3>
+<div class="card"><span class="code">sudo docker compose ps</span><br><span class="code">sudo docker compose logs --tail=100 app</span><br><span class="code">sudo docker compose logs --tail=100 mysql</span></div>
+<p>The expected healthy state is an app container marked Up and a MySQL container reporting healthy. The deployment was verified with the app returning HTTP 302 to the login page, and the public login page and dashboard loaded through Funnel.</p>
+<h3>Tailscale Funnel</h3>
+<p>The VM was enrolled in Tailscale, then Funnel was enabled for local port 8080. The currently assigned public URL is <span class="code">https://host.tail3552d0.ts.net</span>. Funnel is configured in the background. The VM must stay online. To inspect the current configuration, use <span class="code">sudo tailscale funnel status</span> where supported by the installed CLI. Funnel can be disabled with <span class="code">sudo tailscale funnel --https=443 off</span>.</p>
+<h3>Persistence and secrets</h3>
+<ul>
+<li>MySQL data is stored in the Compose volume <span class="code">mysql_data</span>; app storage is in <span class="code">app_storage</span>.</li>
+<li>Actual <span class="code">.env</span> and <span class="code">.env.production</span> values are private and must not be put in Git, screenshots, support messages or this document.</li>
+<li>Back up the database and application uploads, and test that a backup can be restored. Docker volumes are persistence, not a backup strategy.</li>
+<li>For updates, pull the intended Git revision, rebuild, inspect container health and logs, then test login and a small scan.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>5. Security posture and next hardening work</h2>
+<p>This section records what is configured versus what still needs deliberate verification. It is not a security certification or penetration-test report.</p>
+<table class="table">
+<tr><th>Area</th><th>Current state</th></tr>
+<tr><td>Public HTTPS</td><td>Tailscale Funnel provides the current HTTPS URL and certificate. Custom-domain TLS is not configured.</td></tr>
+<tr><td>Authentication</td><td>Login, registration, password reset and roles exist. Login is required for application pages; admin routes require admin role.</td></tr>
+<tr><td>Public registration</td><td>The register route is available to internet visitors. Rate limiting exists, but public self-registration means unknown people may create accounts. Restrict or disable signup before using sensitive data.</td></tr>
+<tr><td>Web headers</td><td>Nginx sets security headers including frame, content-type, referrer and content-security policies.</td></tr>
+<tr><td>Uploads</td><td>Uploads are intended for private storage and scanning; do not treat them as safe or publish them from the web root.</td></tr>
+<tr><td>Firewall</td><td>Host firewall policy has not yet been confirmed or hardened in this deployment. Do not assume UFW is enabled.</td></tr>
+<tr><td>Host port exposure</td><td>Compose publishes 8080 on host interfaces (0.0.0.0:8080 was observed). Consider binding only to 127.0.0.1 because Funnel targets localhost, then verify access paths. Docker-published ports can bypass assumptions based only on UFW rules.</td></tr>
+<tr><td>Router forwarding</td><td>No router port-forwarding rule was used. Keep it that way unless there is a separate, reviewed requirement.</td></tr>
+</table>
+<h3>Recommended next steps before real users or sensitive uploads</h3>
+<ol>
+<li>Restrict registration (invite-only/admin-created accounts) and remove unused/demo accounts; enforce strong unique passwords.</li>
+<li>Review host and Proxmox firewall policy. Permit SSH only from trusted admin networks; keep MySQL private; limit app port 8080 to localhost if Funnel is the only intended ingress. Test carefully to avoid locking out SSH.</li>
+<li>Confirm automatic security updates, SSH key access, no password-based root login, and least-privilege admin access.</li>
+<li>Verify HTTPS, session cookie settings, application debug mode off, CSRF/auth behavior and security headers from the public endpoint.</li>
+<li>Protect and rotate API/database credentials if exposed; keep environment files readable only by administrators.</li>
+<li>Set up encrypted, off-VM backups for MySQL and private uploads; test a restore.</li>
+<li>Review logs, resource limits, dependency updates, and how scan jobs behave on errors/timeouts.</li>
+<li>Run an authorized security review and test scans before using production source code. Scanner results are assistance, not a guarantee.</li>
+</ol>
+<div class="warn"><strong>Public exposure warning:</strong> Anyone on the internet can open the Funnel URL without installing Tailscale. The application login is the access gate, but the currently visible sign-up option allows new account creation. Do not upload confidential or production source code until access controls, firewall policy, backups and operational monitoring have been reviewed.</div>
+</div>
+
+<div class="section">
+<h2>6. Deployment facts and references</h2>
+<h3>Verified deployment facts at document time</h3>
+<ul>
+<li>Ubuntu VM address: 10.100.100.66; Docker Compose services: app and mysql.</li>
+<li>Production app image built successfully with PHP 8.4; MySQL 8.4 reported healthy.</li>
+<li>Docker maps VM port 8080 to app-container Nginx port 80. The app served the login route.</li>
+<li>Tailscale Funnel displayed the public URL https://host.tail3552d0.ts.net and targeted http://127.0.0.1:8080.</li>
+<li>Laravel asset URLs were verified to use HTTPS at the public hostname. The user successfully reached the dashboard.</li>
+<li>Windows could reach VM port 8080 over the existing Tailscale/private network route. The public Funnel URL separately works without requiring a visitor's Tailscale client.</li>
+</ul>
+<h3>Project references</h3>
+<ul>
+<li>Source repository: https://github.com/tayyabp0g/NexaPatchAI</li>
+<li>Project README: product workflow, architecture and scanner limitations.</li>
+<li>docs/DEPLOYMENT_PROXMOX.md: Docker/Ubuntu deployment guidance.</li>
+<li>docs/SECURITY_SCANNERS.md: scanner setup and coverage limitations.</li>
+<li>docs/PROJECT_STRUCTURE.md: source directory map and code navigation.</li>
+</ul>
+<div class="callout"><strong>Summary:</strong> NexaPatch AI is deployed as a Dockerized Laravel application on a Proxmox Ubuntu VM. Tailscale Funnel currently supplies the public HTTPS address without a custom domain or router port forwarding. The deployment is operational, but firewall and account-registration hardening remain outstanding.</div>
+<p class="page-note">Document prepared from the repository and deployment information available on 7 December 2026. Re-check the URL, host rules and software versions if the deployment changes.</p>
+</div>
+</body>
+</html>
