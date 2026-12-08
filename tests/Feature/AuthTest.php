@@ -41,6 +41,18 @@ class AuthTest extends TestCase
             ->assertSee('autocomplete="new-password"', false);
     }
 
+    public function test_login_page_session_is_persisted_to_the_database(): void
+    {
+        config([
+            'session.driver' => 'database',
+            'session.table' => 'sessions',
+        ]);
+
+        $this->get('/login')->assertOk();
+
+        $this->assertDatabaseCount('sessions', 1);
+    }
+
     public function test_production_app_url_is_used_for_https_assets_and_links(): void
     {
         $originalEnvironment = config('app.env');

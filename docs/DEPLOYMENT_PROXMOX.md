@@ -50,6 +50,9 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://nexapatch.example.com
 APP_KEY=
+SESSION_DRIVER=database
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=lax
 DB_PASSWORD=a-long-random-database-password
 DB_ROOT_PASSWORD=a-long-random-root-password
 GEMINI_API_KEY=
@@ -101,5 +104,35 @@ sudo ufw enable
 ## 5. Add HTTPS
 
 Set `APP_URL` to the canonical public HTTPS URL so Laravel generates secure asset and form URLs behind a TLS-terminating proxy. For a public domain, set up Caddy or Nginx Proxy Manager. For a public URL without a custom domain, Tailscale Funnel provides a `https://<device>.<tailnet>.ts.net` URL. For private access only, use Tailscale Serve or a Cloudflare Tunnel with access controls.
+
+Laravel sessions are stored in MySQL so they survive app-container restarts. Keep `SESSION_DRIVER=database` and `SESSION_SECURE_COOKIE=true` for HTTPS; leave `SESSION_DOMAIN` unset unless the app must share sessions across subdomains. The session table is installed by the normal migrations. After updating the app, rebuild and restart it:
+
+```bash
+docker compose up -d --build
+```
+
+The default session lifetime is two hours of inactivity. If a mobile browser restores an old form after a long pause, reload the page before submitting; the stale CSRF token cannot be reused.
+
+## 6. Keep the service available after restarts
+
+Docker containers use `restart: unless-stopped`, and Docker should be enabled at VM startup. Tailscale Funnel also needs the VM's Tailscale daemon and network connection to be available.
+
+For service availability after a power outage or reboot:
+
+1. In Proxmox, enable **Start at boot** for the Ubuntu VM and set an appropriate startup order/delay.
+2. In Ubuntu, verify Docker and Tailscale start automatically:
+
+   ```bash
+   sudo systemctl is-enabled docker
+   sudo systemctl is-enabled tailscaled
+   sudo tailscale status
+   sudo tailscale funnel status
+   sudo docker compose ps
+   ```
+
+3. Keep the Proxmox host powered on and connected to the internet. A VM restart policy cannot recover a powered-off host or an internet outage.
+4. After a planned reboot, confirm the public Funnel URL loads and both Compose services are running.
+
+These settings improve automatic recovery; they do not provide a formal 24/7 uptime guarantee. Backups and a separate monitoring/alerting check are still needed.
 
 The app should remain behind HTTPS and no uploaded code should be served from the public directory.
