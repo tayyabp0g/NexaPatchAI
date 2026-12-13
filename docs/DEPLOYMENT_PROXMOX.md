@@ -11,9 +11,9 @@ Recommended:
 - 8 GB RAM recommended
 - 40 GB disk minimum
 - Static/private IP
-- Ports 22 and 8080 open internally
+- SSH available from your administration network; keep app port `8080` local to the VM
 
-For HTTPS, place Cloudflare Tunnel or an Nginx reverse proxy in front of port `8080`.
+For HTTPS, place Cloudflare Tunnel or an Nginx reverse proxy in front of port `8080`. Do not expose the app port directly to the internet.
 
 ## 2. Install Docker
 
@@ -85,6 +85,8 @@ Public registration sends an email verification link, and unverified users canno
 
 For typical STARTTLS submission, use `MAIL_SCHEME=smtp` with port `587`; for implicit TLS, use `MAIL_SCHEME=smtps` with port `465`. Confirm the correct values with your provider.
 
+Laravel trusts forwarded proxy headers so HTTPS verification links work behind a TLS-terminating proxy. Keep the app's upstream port bound to localhost when using this setup; do not expose port `8080` directly to the internet.
+
 ## 4. Start the services
 
 The Compose file reads database passwords from shell variables or `.env`.
@@ -92,7 +94,7 @@ Use a separate `.env` file for Compose passwords:
 
 ```bash
 cat > .env <<'EOF'
-APP_PORT=8080
+APP_PORT=127.0.0.1:8080
 DB_PASSWORD=a-long-random-database-password
 DB_ROOT_PASSWORD=a-long-random-root-password
 EOF
@@ -104,11 +106,10 @@ docker compose logs -f app
 
 The app container runs migrations automatically and starts Nginx, PHP-FPM and Laravel queue workers.
 
-Open `http://SERVER_IP:8080`. If a firewall is enabled:
+Access the app through its HTTPS proxy. Do not add a public firewall rule for port `8080`. If a firewall is enabled, allow SSH only from your administration network, then enable it:
 
 ```bash
-sudo ufw allow 22/tcp
-sudo ufw allow 8080/tcp
+sudo ufw allow from YOUR_ADMIN_IP to any port 22 proto tcp
 sudo ufw enable
 ```
 

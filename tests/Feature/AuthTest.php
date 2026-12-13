@@ -140,6 +140,31 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_signed_verification_link_works_behind_https_proxy(): void
+    {
+        $user = User::factory()->unverified()->create();
+        URL::forceRootUrl('https://nexa.example.test');
+        URL::forceScheme('https');
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(30),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
+        );
+
+        $response = $this->withServerVariables([
+            'HTTP_HOST' => 'nexa.example.test',
+            'HTTP_X_FORWARDED_HOST' => 'nexa.example.test',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTPS' => 'on',
+            'SERVER_PORT' => '443',
+            'REMOTE_ADDR' => '127.0.0.1',
+        ])->get($url);
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Email verified. You can now sign in.');
+
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
     public function test_signed_link_with_an_invalid_email_hash_is_rejected(): void
     {
         $user = User::factory()->unverified()->create();
