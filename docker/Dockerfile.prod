@@ -26,6 +26,7 @@ WORKDIR /var/www/html
 
 # Copy application files
 COPY . /var/www/html
+RUN chmod -R a+rX /var/www/html
 
 # Install production dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
