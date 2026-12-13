@@ -3,7 +3,7 @@
 @section('content')
 <div class="auth-card">
     <h2>Create an account</h2>
-    <p class="text-secondary mb-4">Start scanning and repairing your projects.</p>
+    <p class="text-secondary mb-4">Verify your email before signing in and scanning your projects.</p>
     <p class="small text-secondary">After you create your account, your browser may ask to save your email and password for next time.</p>
     @include('partials.alerts')
     <form method="POST" action="{{ route('register.attempt') }}" autocomplete="on">

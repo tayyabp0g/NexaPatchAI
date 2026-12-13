@@ -53,6 +53,13 @@ APP_KEY=
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
 SESSION_SAME_SITE=lax
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.your-provider.example
+MAIL_PORT=587
+MAIL_USERNAME=your-smtp-username
+MAIL_PASSWORD=your-smtp-password
+MAIL_FROM_ADDRESS=noreply@your-verified-sender.example
 DB_PASSWORD=a-long-random-database-password
 DB_ROOT_PASSWORD=a-long-random-root-password
 GEMINI_API_KEY=
@@ -73,6 +80,10 @@ APP_KEY=base64:YOUR_GENERATED_VALUE
 ```
 
 Do not reuse demo passwords or commit `.env.production`.
+
+Public registration sends an email verification link, and unverified users cannot sign in. Configure a real SMTP provider and a sender address accepted by that provider before enabling public registration. Use the provider's app password/API SMTP credential, not an account's normal login password. Keep the SMTP credential only in the server's private `.env.production`; never paste it into chat or commit it. The verification link uses the public `APP_URL`, so set that to the final HTTPS URL before testing email delivery.
+
+For typical STARTTLS submission, use `MAIL_SCHEME=smtp` with port `587`; for implicit TLS, use `MAIL_SCHEME=smtps` with port `465`. Confirm the correct values with your provider.
 
 ## 4. Start the services
 

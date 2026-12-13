@@ -22,6 +22,7 @@
         </div>
         <button class="btn btn-primary w-100 py-2" type="submit">Sign in</button>
     </form>
+    <p class="small text-center text-secondary mt-3 mb-0">Need to verify your email? <a href="{{ route('verification.notice') }}">Request a new link</a></p>
     <p class="text-center text-secondary mt-4 mb-0">New here? <a href="{{ route('register') }}">Create an account</a></p>
 </div>
 @endsection

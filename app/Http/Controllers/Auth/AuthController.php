@@ -38,12 +38,12 @@ class AuthController extends Controller
         $user->role = User::ROLE_DEVELOPER;
         $user->save();
 
-        Auth::login($user);
-        $request->session()->regenerate();
-
         AuditLogger::log('user.registered', $user, [], $user->id);
+        $user->sendEmailVerificationNotification();
 
-        return redirect()->route('dashboard');
+        return redirect()->route('verification.notice')
+            ->with('verification_email', $user->email)
+            ->with('status', 'Account created. Check your email for a verification link before signing in.');
     }
 
     public function showLogin(): View
@@ -83,10 +83,21 @@ class AuthController extends Controller
             ]);
         }
 
+        $user = $request->user();
+
+        if (! $user->hasVerifiedEmail()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            RateLimiter::hit($key, $lockSeconds);
+
+            throw ValidationException::withMessages([
+                'email' => 'Please verify your email address before signing in. You can request a new verification link below.',
+            ]);
+        }
+
         RateLimiter::clear($key);
         $request->session()->regenerate();
-
-        $user = $request->user();
 
         if (! $user->isActive()) {
             Auth::logout();

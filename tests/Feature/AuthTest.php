@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -29,13 +30,15 @@ class AuthTest extends TestCase
     {
         $this->get('/login')
             ->assertOk()
-            ->assertSee('Log in')
+            ->assertSee('Welcome back')
+            ->assertSee('Request a new link')
             ->assertSee('name="remember"', false)
             ->assertSee('autocomplete="username"', false)
             ->assertSee('autocomplete="current-password"', false);
         $this->get('/register')
             ->assertOk()
-            ->assertSee('Create account')
+            ->assertSee('Create an account')
+            ->assertSee('Verify your email before signing in')
             ->assertSee('autocomplete="name"', false)
             ->assertSee('autocomplete="username"', false)
             ->assertSee('autocomplete="new-password"', false);
@@ -83,6 +86,8 @@ class AuthTest extends TestCase
 
     public function test_user_can_register_and_becomes_developer(): void
     {
+        Notification::fake();
+
         $response = $this->post('/register', [
             'name' => 'New Dev',
             'email' => 'newdev@example.com',
@@ -90,11 +95,78 @@ class AuthTest extends TestCase
             'password_confirmation' => self::GOOD_PASSWORD,
         ]);
 
-        $response->assertRedirect('/dashboard');
-        $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'newdev@example.com', 'role' => 'developer']);
+        $response->assertRedirect(route('verification.notice'));
+        $this->assertGuest();
+        $user = User::where('email', 'newdev@example.com')->firstOrFail();
+        $this->assertDatabaseHas('users', [
+            'email' => 'newdev@example.com',
+            'role' => 'developer',
+            'email_verified_at' => null,
+        ]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.registered']);
-        $this->assertTrue(Hash::check(self::GOOD_PASSWORD, User::first()->password));
+        $this->assertTrue(Hash::check(self::GOOD_PASSWORD, $user->password));
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_unverified_user_cannot_log_in(): void
+    {
+        User::factory()->unverified()->create([
+            'email' => 'unverified@example.com',
+            'password' => self::GOOD_PASSWORD,
+        ]);
+
+        $this->post('/login', [
+            'email' => 'unverified@example.com',
+            'password' => self::GOOD_PASSWORD,
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_valid_signed_link_verifies_email_before_login(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(30),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
+        );
+
+        $this->get($url)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Email verified. You can now sign in.');
+
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertGuest();
+    }
+
+    public function test_signed_link_with_an_invalid_email_hash_is_rejected(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(30),
+            ['id' => $user->id, 'hash' => sha1('different@example.com')],
+        );
+
+        $this->get($url)->assertForbidden();
+
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_verification_resend_message_does_not_disclose_unknown_emails(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+
+        $this->post(route('verification.send'), ['email' => $user->email])
+            ->assertSessionHas('status', 'If that account needs verification, a new link has been sent.');
+        Notification::assertSentTo($user, VerifyEmail::class);
+
+        Notification::fake();
+        $this->post(route('verification.send'), ['email' => 'unknown@example.com'])
+            ->assertSessionHas('status', 'If that account needs verification, a new link has been sent.');
+        Notification::assertNothingSent();
     }
 
     public function test_registration_cannot_choose_admin_role(): void
