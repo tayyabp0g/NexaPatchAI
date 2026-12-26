@@ -5,12 +5,12 @@ namespace Database\Seeders;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     /**
      * Demo accounts for LOCAL development only (SEED_DEMO_USERS=true).
-     * Default password for all three: Password@123  (change before any real use).
      * Safe to run many times: it never creates duplicates.
      */
     public function run(): void
@@ -21,9 +21,14 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $admin = $this->user('Admin User', 'admin@nexapatch.test', User::ROLE_ADMIN);
-        $dev = $this->user('Demo Developer', 'developer@nexapatch.test', User::ROLE_DEVELOPER);
-        $reviewer = $this->user('Demo Reviewer', 'reviewer@nexapatch.test', User::ROLE_REVIEWER);
+        $password = (string) config('nexapatch.seed_demo_password');
+        if ($password === '') {
+            throw new RuntimeException('SEED_DEMO_PASSWORD must be set when SEED_DEMO_USERS=true.');
+        }
+
+        $admin = $this->user('Admin User', 'admin@nexapatch.test', User::ROLE_ADMIN, $password);
+        $dev = $this->user('Demo Developer', 'developer@nexapatch.test', User::ROLE_DEVELOPER, $password);
+        $reviewer = $this->user('Demo Reviewer', 'reviewer@nexapatch.test', User::ROLE_REVIEWER, $password);
 
         $project = Project::firstOrCreate(
             ['owner_id' => $dev->id, 'name' => 'Demo PHP Shop'],
@@ -32,12 +37,12 @@ class DatabaseSeeder extends Seeder
         $project->reviewers()->syncWithoutDetaching([$reviewer->id]);
     }
 
-    private function user(string $name, string $email, string $role): User
+    private function user(string $name, string $email, string $role, string $password): User
     {
         $user = User::where('email', $email)->first();
 
         if (! $user) {
-            $user = new User(['name' => $name, 'email' => $email, 'password' => 'Password@123']);
+            $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
             $user->role = $role;
             $user->email_verified_at = now();
             $user->save();

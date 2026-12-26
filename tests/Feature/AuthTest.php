@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
+use App\Services\VerificationEmailService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -106,6 +108,42 @@ class AuthTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.registered']);
         $this->assertTrue(Hash::check(self::GOOD_PASSWORD, $user->password));
         Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_registration_survives_verification_email_transport_failure(): void
+    {
+        $this->mock(VerificationEmailService::class)
+            ->shouldReceive('send')
+            ->once()
+            ->andReturnFalse();
+
+        $response = $this->post('/register', [
+            'name' => 'Email Failure',
+            'email' => 'email-failure@example.com',
+            'password' => self::GOOD_PASSWORD,
+            'password_confirmation' => self::GOOD_PASSWORD,
+        ]);
+
+        $response->assertRedirect(route('verification.notice'))
+            ->assertSessionHas(
+                'status',
+                'Account created, but the verification email could not be sent. Please try again from the verification page.',
+            );
+        $this->assertDatabaseHas('users', [
+            'email' => 'email-failure@example.com',
+            'role' => 'developer',
+        ]);
+    }
+
+    public function test_verification_email_service_handles_transport_failure(): void
+    {
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new TransportException('SMTP unavailable'));
+
+        $user = User::factory()->unverified()->create();
+
+        $this->assertFalse(app(VerificationEmailService::class)->send($user));
     }
 
     public function test_unverified_user_cannot_log_in(): void

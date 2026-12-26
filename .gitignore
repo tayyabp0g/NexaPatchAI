@@ -1,5 +1,7 @@
 /.phpunit.cache
 /node_modules
+/__pycache__
+*.py[cod]
 /public/build
 /public/hot
 /storage/*.key

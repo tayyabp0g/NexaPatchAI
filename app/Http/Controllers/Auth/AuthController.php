@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\VerificationEmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,10 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly VerificationEmailService $verificationEmailService,
+    ) {}
+
     public function showRegister(): View
     {
         return view('auth.register');
@@ -39,11 +44,15 @@ class AuthController extends Controller
         $user->save();
 
         AuditLogger::log('user.registered', $user, [], $user->id);
-        $user->sendEmailVerificationNotification();
+        $emailSent = $this->verificationEmailService->send($user);
+
+        $status = $emailSent
+            ? 'Account created. Check your email for a verification link before signing in.'
+            : 'Account created, but the verification email could not be sent. Please try again from the verification page.';
 
         return redirect()->route('verification.notice')
             ->with('verification_email', $user->email)
-            ->with('status', 'Account created. Check your email for a verification link before signing in.');
+            ->with('status', $status);
     }
 
     public function showLogin(): View

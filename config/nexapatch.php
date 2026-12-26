@@ -7,6 +7,7 @@ return [
 
     // Create demo users with the seeder (local development only)
     'seed_demo_users' => (bool) env('SEED_DEMO_USERS', false),
+    'seed_demo_password' => env('SEED_DEMO_PASSWORD'),
 
     // Maximum size of one uploaded file or ZIP (FR-010, NFR-013)
     'upload_max_mb' => (int) env('UPLOAD_MAX_MB', 50),
@@ -47,6 +48,9 @@ return [
     'scan' => [
         'max_file_kb' => (int) env('SCAN_MAX_FILE_KB', 2048),
         'max_findings' => (int) env('SCAN_MAX_FINDINGS', 3000),
+        'skip_dirs' => ['tests', 'test', '__tests__', 'vendor', 'node_modules', '.git'],
+        'skip_filenames' => ['.env.example', '.env.production.example'],
+        'skip_paths' => ['bootstrap/cache', 'storage'],
     ],
 
     // Automatic fixing (Day 4)

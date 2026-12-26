@@ -1,6 +1,6 @@
 # Deploy NexaPatch AI on an Ubuntu Server VM
 
-This setup uses Docker Compose, MySQL, Nginx, PHP-FPM and Laravel queue workers.
+This setup uses Docker Compose, Apache 2, PHP 8.4, MariaDB and Laravel queue workers.
 
 ## 1. Create the Ubuntu VM
 
@@ -13,7 +13,8 @@ Recommended:
 - Static/private IP
 - SSH available from your administration network; keep app port `8080` local to the VM
 
-For HTTPS, place Cloudflare Tunnel or an Nginx reverse proxy in front of port `8080`. Do not expose the app port directly to the internet.
+For HTTPS without a custom domain, use Tailscale Funnel in front of the
+localhost-only port `8080`. Do not expose the app port directly to the internet.
 
 ## 2. Install Docker
 
@@ -48,7 +49,7 @@ Set at minimum:
 ```env
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://nexapatch.example.com
+APP_URL=https://REPLACE_WITH_TAILSCALE_FQDN
 APP_KEY=
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
@@ -64,8 +65,12 @@ DB_PASSWORD=a-long-random-database-password
 DB_ROOT_PASSWORD=a-long-random-root-password
 GEMINI_API_KEY=
 SEED_DEMO_USERS=false
+SEED_DEMO_PASSWORD=
 SCAN_MODE=queue
 ```
+
+If `SEED_DEMO_USERS=true`, set a unique `SEED_DEMO_PASSWORD` before running
+the database seeder. The seeder refuses to create demo accounts without one.
 
 Generate an application key locally or inside a running container:
 
@@ -90,7 +95,8 @@ Laravel trusts forwarded proxy headers so HTTPS verification links work behind a
 ## 4. Start the services
 
 The Compose file reads database passwords from shell variables or `.env`.
-Use a separate `.env` file for Compose passwords:
+Use a separate `.env` file for Compose passwords. The app port is bound to
+localhost because Tailscale Funnel is the public HTTPS entry point:
 
 ```bash
 cat > .env <<'EOF'
@@ -104,7 +110,8 @@ docker compose ps
 docker compose logs -f app
 ```
 
-The app container runs migrations automatically and starts Nginx, PHP-FPM and Laravel queue workers.
+The app container runs migrations automatically and starts Apache, Laravel queue
+workers and the scheduler.
 
 Access the app through its HTTPS proxy. Do not add a public firewall rule for port `8080`. If a firewall is enabled, allow SSH only from your administration network, then enable it:
 
@@ -115,9 +122,34 @@ sudo ufw enable
 
 ## 5. Add HTTPS
 
-Set `APP_URL` to the canonical public HTTPS URL so Laravel generates secure asset and form URLs behind a TLS-terminating proxy. For a public domain, set up Caddy or Nginx Proxy Manager. For a public URL without a custom domain, Tailscale Funnel provides a `https://<device>.<tailnet>.ts.net` URL. For private access only, use Tailscale Serve or a Cloudflare Tunnel with access controls.
+Set `APP_URL` to the canonical Tailscale HTTPS URL so Laravel generates secure
+asset and form URLs. No custom domain is required. Tailscale Funnel provides
+`https://<device>.<tailnet>.ts.net`. For private access only, use
+`tailscale serve` instead.
 
-Laravel sessions are stored in MySQL so they survive app-container restarts. Keep `SESSION_DRIVER=database` and `SESSION_SECURE_COOKIE=true` for HTTPS; leave `SESSION_DOMAIN` unset unless the app must share sessions across subdomains. The session table is installed by the normal migrations. After updating the app, rebuild and restart it:
+Install Tailscale inside the Ubuntu container and authenticate it:
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh
+```
+
+Enable Funnel for the tailnet in the Tailscale admin console, then publish the
+localhost-only app port:
+
+```bash
+sudo tailscale funnel --bg 8080
+sudo tailscale funnel status
+```
+
+The Funnel URL is the `APP_URL` value. Keep `SESSION_SECURE_COOKIE=true` and
+leave `SESSION_DOMAIN` unset.
+
+Laravel sessions are stored in MariaDB so they survive app-container restarts.
+Keep `SESSION_DRIVER=database` and `SESSION_SECURE_COOKIE=true` for HTTPS;
+leave `SESSION_DOMAIN` unset unless the app must share sessions across
+subdomains. The session table is installed by the normal migrations. After
+updating the app, rebuild and restart it:
 
 ```bash
 docker compose up -d --build

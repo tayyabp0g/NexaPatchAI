@@ -1,8 +1,7 @@
-FROM php:8.4-fpm-bookworm
+FROM php:8.4-apache-bookworm
 
-# Install system dependencies & web server
+# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    nginx \
     supervisor \
     git \
     unzip \
@@ -31,21 +30,22 @@ RUN chmod -R a+rX /var/www/html
 # Install production dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Configure Nginx & Supervisor
-COPY docker/nginx.conf /etc/nginx/sites-available/default
+# Configure Apache & Supervisor
+COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 COPY docker/entrypoint.sh /usr/local/bin/nexapatch-entrypoint
 RUN chmod +x /usr/local/bin/nexapatch-entrypoint
+RUN a2enmod rewrite headers
 
 # Set permissions
 RUN mkdir -p /var/www/html/storage/app/private /var/www/html/storage/app/public \
     /var/www/html/storage/framework/cache /var/www/html/storage/framework/sessions \
     /var/www/html/storage/framework/views /var/www/html/storage/logs \
-    /var/www/html/bootstrap/cache /var/log/supervisor /run/nginx \
+    /var/www/html/bootstrap/cache /var/log/supervisor \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache \
-    && chmod -R 775 /var/log/supervisor /run/nginx
+    && chmod -R 775 /var/log/supervisor
 
 EXPOSE 80
 

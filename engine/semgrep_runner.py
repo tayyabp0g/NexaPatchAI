@@ -41,6 +41,16 @@ def metadata_value(value: Any) -> str:
     return str(value or "")
 
 
+def is_excluded_path(path: str) -> bool:
+    segments = [segment.lower() for segment in Path(path).parts]
+    if any(segment in {"tests", "test", "__tests__", "vendor", "node_modules", ".git", "storage"} for segment in segments):
+        return True
+    if "bootstrap" in segments and "cache" in segments:
+        return True
+    filename = segments[-1] if segments else ""
+    return filename in {".env.example", ".env.production.example"}
+
+
 def cwe_reference(cwe: str) -> List[str]:
     match = re.search(r"CWE-(\d+)", cwe, re.IGNORECASE)
     return [f"https://cwe.mitre.org/data/definitions/{match.group(1)}.html"] if match else []
@@ -54,7 +64,7 @@ def map_semgrep_finding(hit: Dict[str, Any], target_dir: str) -> Dict[str, Any] 
     if not isinstance(metadata, dict):
         metadata = {}
     path = relative_path(str(hit.get("path", "")), target_dir)
-    if not path:
+    if not path or is_excluded_path(path):
         return None
 
     severity_name = str(extra.get("severity", "")).upper()
@@ -131,7 +141,7 @@ def run_semgrep(target_dir: str) -> Tuple[str, List[Dict[str, Any]]]:
 
 def map_gitleaks_finding(hit: Dict[str, Any], target_dir: str) -> Dict[str, Any] | None:
     path = relative_path(str(hit.get("File", "")), target_dir)
-    if not path:
+    if not path or is_excluded_path(path):
         return None
     rule_id = str(hit.get("RuleID") or "SECRET")[:200]
     line = hit.get("StartLine")

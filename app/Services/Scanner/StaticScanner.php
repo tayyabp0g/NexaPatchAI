@@ -51,16 +51,23 @@ class StaticScanner
 
         foreach ($paths as $path) {
             $rel = str_replace('\\', '/', substr($path, strlen($root) + 1));
+            if ($this->shouldSkip($rel)) {
+                $skipped++;
+
+                continue;
+            }
             $kind = self::kindOf(basename($path));
 
             if (! in_array($kind, self::SCAN_EXTENSIONS, true) || filesize($path) > $maxBytes) {
                 $skipped++;
+
                 continue;
             }
 
             $content = file_get_contents($path);
             if ($content === false || str_contains(substr($content, 0, 8192), "\0")) {
                 $skipped++;
+
                 continue;
             }
 
@@ -71,6 +78,29 @@ class StaticScanner
         }
 
         return ['findings' => $findings, 'files_scanned' => $scanned, 'files_skipped' => $skipped];
+    }
+
+    private function shouldSkip(string $relativePath): bool
+    {
+        $normalizedPath = strtolower($relativePath);
+        $segments = explode('/', $normalizedPath);
+        $skipDirs = array_map('strtolower', (array) config('nexapatch.scan.skip_dirs', []));
+        $skipFilenames = array_map('strtolower', (array) config('nexapatch.scan.skip_filenames', []));
+        $skipPaths = array_map('strtolower', (array) config('nexapatch.scan.skip_paths', []));
+
+        foreach ($skipPaths as $skipPath) {
+            if ($normalizedPath === $skipPath || str_starts_with($normalizedPath, $skipPath.'/')) {
+                return true;
+            }
+        }
+
+        foreach (array_slice($segments, 0, -1) as $segment) {
+            if (in_array($segment, $skipDirs, true)) {
+                return true;
+            }
+        }
+
+        return in_array($segments[array_key_last($segments)], $skipFilenames, true);
     }
 
     /**

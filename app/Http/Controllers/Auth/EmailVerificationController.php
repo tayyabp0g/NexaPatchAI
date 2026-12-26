@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\VerificationEmailService;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,10 @@ use Illuminate\View\View;
 
 class EmailVerificationController extends Controller
 {
+    public function __construct(
+        private readonly VerificationEmailService $verificationEmailService,
+    ) {}
+
     public function notice(): View
     {
         return view('auth.verify-email');
@@ -41,7 +46,7 @@ class EmailVerificationController extends Controller
             ->first();
 
         if ($user && ! $user->hasVerifiedEmail()) {
-            $user->sendEmailVerificationNotification();
+            $this->verificationEmailService->send($user);
         }
 
         return back()->with('status', 'If that account needs verification, a new link has been sent.');

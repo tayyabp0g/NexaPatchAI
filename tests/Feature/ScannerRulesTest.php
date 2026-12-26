@@ -17,7 +17,7 @@ class ScannerRulesTest extends TestCase
     /** The scanner must report exactly these (file:line:rule) results on the vulnerable fixtures. */
     public function test_scanner_finds_the_expected_issues_in_the_fixtures(): void
     {
-        $result = (new StaticScanner())->scan($this->fixtureDir());
+        $result = (new StaticScanner)->scan($this->fixtureDir());
 
         $found = array_map(fn ($f) => $f['file_path'].':'.$f['line_start'].':'.$f['rule_id'], $result['findings']);
         sort($found);
@@ -83,7 +83,7 @@ class ScannerRulesTest extends TestCase
 
     public function test_safe_code_produces_no_findings(): void
     {
-        $result = (new StaticScanner())->scan($this->fixtureDir());
+        $result = (new StaticScanner)->scan($this->fixtureDir());
 
         $inSafe = array_filter($result['findings'], fn ($f) => $f['file_path'] === 'safe.php');
         $this->assertSame([], array_values($inSafe));
@@ -91,14 +91,49 @@ class ScannerRulesTest extends TestCase
 
     public function test_comment_lines_are_ignored(): void
     {
-        $findings = (new StaticScanner())->scanContent('x.php', 'php', "<?php\n// eval(\$_POST['x']);\n# system(\$_GET['c']);\n");
+        $findings = (new StaticScanner)->scanContent('x.php', 'php', "<?php\n// eval(\$_POST['x']);\n# system(\$_GET['c']);\n");
 
         $this->assertSame([], $findings);
     }
 
+    public function test_project_test_dirs_and_env_templates_are_skipped(): void
+    {
+        $root = sys_get_temp_dir().'/nexapatch-scanner-'.bin2hex(random_bytes(8));
+        mkdir($root.'/tests/Fixtures/vulnerable', 0777, true);
+        mkdir($root.'/bootstrap/cache', 0777, true);
+        mkdir($root.'/storage/framework/cache', 0777, true);
+        file_put_contents($root.'/tests/Fixtures/vulnerable/cmd.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/bootstrap/cache/services.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/storage/framework/cache/data.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/.env.example', "APP_DEBUG=true\n");
+        file_put_contents($root.'/app.php', "<?php\n\$safe = 1;\n");
+
+        try {
+            $result = (new StaticScanner)->scan($root);
+
+            $this->assertSame([], $result['findings']);
+            $this->assertSame(4, $result['files_skipped']);
+        } finally {
+            unlink($root.'/tests/Fixtures/vulnerable/cmd.php');
+            unlink($root.'/bootstrap/cache/services.php');
+            unlink($root.'/storage/framework/cache/data.php');
+            unlink($root.'/.env.example');
+            unlink($root.'/app.php');
+            rmdir($root.'/tests/Fixtures/vulnerable');
+            rmdir($root.'/tests/Fixtures');
+            rmdir($root.'/tests');
+            rmdir($root.'/bootstrap/cache');
+            rmdir($root.'/bootstrap');
+            rmdir($root.'/storage/framework/cache');
+            rmdir($root.'/storage/framework');
+            rmdir($root.'/storage');
+            rmdir($root);
+        }
+    }
+
     public function test_secrets_are_not_stored_in_snippets(): void
     {
-        $result = (new StaticScanner())->scan($this->fixtureDir());
+        $result = (new StaticScanner)->scan($this->fixtureDir());
 
         $snippets = implode("\n", array_map(fn ($f) => (string) $f['snippet'], $result['findings']));
         foreach (['SuperSecret99', 'hunter2hunter2', 'AKIAIOSFODNN7EXAMPLE', 'Sup3rS3cret!', 'abc12345'] as $secret) {
@@ -108,7 +143,7 @@ class ScannerRulesTest extends TestCase
 
     public function test_every_finding_has_explanations_and_references(): void
     {
-        $result = (new StaticScanner())->scan($this->fixtureDir());
+        $result = (new StaticScanner)->scan($this->fixtureDir());
 
         $this->assertNotEmpty($result['findings']);
         foreach ($result['findings'] as $f) {
@@ -130,7 +165,7 @@ class ScannerRulesTest extends TestCase
 
     public function test_redactor_hides_values(): void
     {
-        $this->assertSame("\$password = \"hu****\";", Redactor::redact('$password = "hunter2";'));
+        $this->assertSame('$password = "hu****";', Redactor::redact('$password = "hunter2";'));
         $this->assertStringNotContainsString('AKIAIOSFODNN7EXAMPLE', Redactor::redact("key = 'AKIAIOSFODNN7EXAMPLE'"));
     }
 }

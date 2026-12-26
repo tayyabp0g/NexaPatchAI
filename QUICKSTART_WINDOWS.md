@@ -8,11 +8,14 @@ php composer.phar install            # or: composer install
 copy .env.example .env               # skip if .env already exists
 php artisan key:generate
 C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS nexapatch CHARACTER SET utf8mb4;"
+# Set a unique local demo password in .env before seeding:
+# SEED_DEMO_PASSWORD=YourLocalDemoPassword!123
 php artisan migrate --seed
 php artisan test
 php artisan serve
 ```
-Open http://127.0.0.1:8000 and log in with `developer@nexapatch.test` / `Password@123`.
+Open http://127.0.0.1:8000 and log in with `developer@nexapatch.test` and the
+`SEED_DEMO_PASSWORD` value you set in `.env`.
 
 Updating an existing project with a patch ZIP: extract it over the project folder (Replace files), then
 ```powershell

@@ -69,7 +69,7 @@ flowchart TD
 ```
 Browser
    |
-Laravel (PHP) ---> MySQL
+Laravel (PHP) ---> MariaDB
    |                Private upload storage (original = immutable)
    |- PHP rule-based source scanner
    |- Optional OSV lookup (Composer package names and versions only)
@@ -92,11 +92,11 @@ for installation, configuration, and current coverage limitations.
 | Web backend | PHP / Laravel |
 | Security scanning | Built-in rules; local Semgrep and Gitleaks; OSV.dev for Composer packages |
 | Optional AI integration | Gemini or OpenAI-compatible provider (for example Groq/OpenRouter/Ollama) |
-| Database | MySQL |
+| Database | MariaDB |
 | Optional scanner adapter | Python Semgrep/Gitleaks script, invoked by Laravel when enabled |
 | Queue | Laravel Queue (sync mode for local development; database queue available) |
 | Isolated testing | Not currently integrated |
-| Hosting | Ubuntu Server on Proxmox |
+| Hosting | Ubuntu Server container on Proxmox, Apache 2 + PHP 8.4 |
 
 ---
 
@@ -214,6 +214,9 @@ To report a vulnerability in NexaPatch AI itself, please open a private security
 - NexaPatch AI does **not** guarantee that an application is fully secure.
 - AI-generated patches can be wrong; that is why every patch goes through the Policy Gate, verification and human review.
 - Static analysis can produce false positives and miss logic flaws.
+- Static scans skip test directories, environment templates, dependency folders,
+  and generated runtime/cache directories so test fixtures and framework
+  artifacts are not reported as production vulnerabilities.
 - The first release supports PHP only.
 - It is a defensive tool: use it only on code you own or are authorized to test.
 
@@ -237,3 +240,6 @@ To be decided (for example MIT or a proprietary license). Add a `LICENSE` file b
 
 **Muhammad Tayyab**
 GitHub: [github.com/tayyabp0g](https://github.com/tayyabp0g) | Portfolio: [aiwithtayyab.vercel.app](https://aiwithtayyab.vercel.app)
+
+
+cuhn skmw hjnp rztc
