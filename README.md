@@ -241,5 +241,3 @@ To be decided (for example MIT or a proprietary license). Add a `LICENSE` file b
 **Muhammad Tayyab**
 GitHub: [github.com/tayyabp0g](https://github.com/tayyabp0g) | Portfolio: [aiwithtayyab.vercel.app](https://aiwithtayyab.vercel.app)
 
-
-cuhn skmw hjnp rztc
