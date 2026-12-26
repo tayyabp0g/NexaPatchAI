@@ -89,7 +89,7 @@ class StaticScanner
         $skipPaths = array_map('strtolower', (array) config('nexapatch.scan.skip_paths', []));
 
         foreach ($skipPaths as $skipPath) {
-            if ($normalizedPath === $skipPath || str_starts_with($normalizedPath, $skipPath.'/')) {
+            if (str_contains('/'.$normalizedPath.'/', '/'.$skipPath.'/')) {
                 return true;
             }
         }

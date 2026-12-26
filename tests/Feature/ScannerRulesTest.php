@@ -102,9 +102,13 @@ class ScannerRulesTest extends TestCase
         mkdir($root.'/tests/Fixtures/vulnerable', 0777, true);
         mkdir($root.'/bootstrap/cache', 0777, true);
         mkdir($root.'/storage/framework/cache', 0777, true);
+        mkdir($root.'/nexapatch/bootstrap/cache', 0777, true);
+        mkdir($root.'/nexapatch/storage/app/private/projects/3/4/source', 0777, true);
         file_put_contents($root.'/tests/Fixtures/vulnerable/cmd.php', "<?php\nsystem(\$_GET['c']);\n");
         file_put_contents($root.'/bootstrap/cache/services.php', "<?php\nsystem(\$_GET['c']);\n");
         file_put_contents($root.'/storage/framework/cache/data.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/nexapatch/bootstrap/cache/config.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/nexapatch/storage/app/private/projects/3/4/source/DatabaseSeeder.php', "<?php\npassword = 'Password@123';\n");
         file_put_contents($root.'/.env', "DB_PASSWORD=real-secret-value\n");
         file_put_contents($root.'/.env.example', "APP_DEBUG=true\n");
         file_put_contents($root.'/app.php', "<?php\n\$safe = 1;\n");
@@ -113,11 +117,13 @@ class ScannerRulesTest extends TestCase
             $result = (new StaticScanner)->scan($root);
 
             $this->assertSame([], $result['findings']);
-            $this->assertSame(5, $result['files_skipped']);
+            $this->assertSame(7, $result['files_skipped']);
         } finally {
             unlink($root.'/tests/Fixtures/vulnerable/cmd.php');
             unlink($root.'/bootstrap/cache/services.php');
             unlink($root.'/storage/framework/cache/data.php');
+            unlink($root.'/nexapatch/bootstrap/cache/config.php');
+            unlink($root.'/nexapatch/storage/app/private/projects/3/4/source/DatabaseSeeder.php');
             unlink($root.'/.env');
             unlink($root.'/.env.example');
             unlink($root.'/app.php');
@@ -129,6 +135,16 @@ class ScannerRulesTest extends TestCase
             rmdir($root.'/storage/framework/cache');
             rmdir($root.'/storage/framework');
             rmdir($root.'/storage');
+            rmdir($root.'/nexapatch/storage/app/private/projects/3/4/source');
+            rmdir($root.'/nexapatch/storage/app/private/projects/3/4');
+            rmdir($root.'/nexapatch/storage/app/private/projects/3');
+            rmdir($root.'/nexapatch/storage/app/private/projects');
+            rmdir($root.'/nexapatch/storage/app/private');
+            rmdir($root.'/nexapatch/storage/app');
+            rmdir($root.'/nexapatch/storage');
+            rmdir($root.'/nexapatch/bootstrap/cache');
+            rmdir($root.'/nexapatch/bootstrap');
+            rmdir($root.'/nexapatch');
             rmdir($root);
         }
     }
