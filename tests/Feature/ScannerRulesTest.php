@@ -105,6 +105,7 @@ class ScannerRulesTest extends TestCase
         file_put_contents($root.'/tests/Fixtures/vulnerable/cmd.php', "<?php\nsystem(\$_GET['c']);\n");
         file_put_contents($root.'/bootstrap/cache/services.php', "<?php\nsystem(\$_GET['c']);\n");
         file_put_contents($root.'/storage/framework/cache/data.php', "<?php\nsystem(\$_GET['c']);\n");
+        file_put_contents($root.'/.env', "DB_PASSWORD=real-secret-value\n");
         file_put_contents($root.'/.env.example', "APP_DEBUG=true\n");
         file_put_contents($root.'/app.php', "<?php\n\$safe = 1;\n");
 
@@ -112,11 +113,12 @@ class ScannerRulesTest extends TestCase
             $result = (new StaticScanner)->scan($root);
 
             $this->assertSame([], $result['findings']);
-            $this->assertSame(4, $result['files_skipped']);
+            $this->assertSame(5, $result['files_skipped']);
         } finally {
             unlink($root.'/tests/Fixtures/vulnerable/cmd.php');
             unlink($root.'/bootstrap/cache/services.php');
             unlink($root.'/storage/framework/cache/data.php');
+            unlink($root.'/.env');
             unlink($root.'/.env.example');
             unlink($root.'/app.php');
             rmdir($root.'/tests/Fixtures/vulnerable');

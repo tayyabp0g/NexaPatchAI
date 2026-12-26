@@ -48,7 +48,7 @@ def is_excluded_path(path: str) -> bool:
     if "bootstrap" in segments and "cache" in segments:
         return True
     filename = segments[-1] if segments else ""
-    return filename in {".env.example", ".env.production.example"}
+    return filename in {".env", ".env.example", ".env.production.example"}
 
 
 def cwe_reference(cwe: str) -> List[str]:

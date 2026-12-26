@@ -49,7 +49,7 @@ return [
         'max_file_kb' => (int) env('SCAN_MAX_FILE_KB', 2048),
         'max_findings' => (int) env('SCAN_MAX_FINDINGS', 3000),
         'skip_dirs' => ['tests', 'test', '__tests__', 'vendor', 'node_modules', '.git'],
-        'skip_filenames' => ['.env.example', '.env.production.example'],
+        'skip_filenames' => ['.env', '.env.example', '.env.production.example'],
         'skip_paths' => ['bootstrap/cache', 'storage'],
     ],
 
